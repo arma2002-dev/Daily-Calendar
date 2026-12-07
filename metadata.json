@@ -1,0 +1,6 @@
+{
+  "name": "하루 한 장 감성 일력",
+  "description": "날짜별 감성 문구, 일본어 번역, 흑백 연필 일러스트, 짧은 에세이를 A4 세로형 일력으로 편집하고 PDF 저장 및 인쇄하는 아날로그 감성 일력 제작 웹앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
