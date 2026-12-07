@@ -202,6 +202,11 @@ export default function App() {
           try {
             data = JSON.parse(rawBody);
           } catch {
+            if (res.status === 404) {
+              throw new Error(
+                '콘텐츠 생성 API(/api/generate-content)를 찾을 수 없습니다 (404). 페이지를 새로고침하거나 서버 실행 상태를 확인해 주세요.'
+              );
+            }
             throw new Error(
               res.ok
                 ? '서버 응답 형식이 올바르지 않습니다.'

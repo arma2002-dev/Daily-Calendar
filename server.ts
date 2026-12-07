@@ -9,7 +9,21 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function getPort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const parsed = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const eqArg = process.argv.find((arg) => arg.startsWith('--port='));
+  if (eqArg) {
+    const parsed = Number(eqArg.split('=')[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return Number(process.env.PORT) || 3000;
+}
+
+const PORT = getPort();
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 function getAiClient(): GoogleGenAI | null {
@@ -106,17 +120,31 @@ function isRetryableError(err: unknown): boolean {
   return true;
 }
 
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('REQUEST_TIMEOUT')), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await fn();
+      return await withTimeout(fn(), 25000);
     } catch (err) {
       lastError = err;
       if (attempt === maxRetries || !isRetryableError(err)) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 500 * Math.pow(2, attempt)));
+      await new Promise((resolve) => setTimeout(resolve, 400 * Math.pow(2, attempt)));
     }
   }
   throw lastError;
@@ -159,6 +187,13 @@ function parseGeminiError(err: unknown): { status: number; message: string; code
       status: 502,
       code: 'INVALID_JSON_RESPONSE',
       message: 'AI 응답 형식을 해석하지 못했습니다. 다시 시도해 주세요.',
+    };
+  }
+  if (lower.includes('request_timeout')) {
+    return {
+      status: 504,
+      code: 'REQUEST_TIMEOUT',
+      message: 'AI 응답 시간이 초과되었습니다. 다시 시도해 주세요.',
     };
   }
 
@@ -294,7 +329,7 @@ ${avoidanceNote}
           throw new Error('INVALID_JSON_RESPONSE');
         }
         return extractJsonArray(rawText);
-      }, 2);
+      }, 1);
 
       const normalized = days.map((day, idx) => {
         const match = parsed.find((item) => item.date === day.date) ?? parsed[idx] ?? {};
@@ -393,6 +428,13 @@ Strict rules: Strictly monochrome black and grey pencil on pure white (#FFFFFF) 
         error: info.message,
       });
     }
+  });
+
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({
+      code: 'API_ROUTE_NOT_FOUND',
+      error: '요청한 API 경로를 찾을 수 없습니다.',
+    });
   });
 
   if (IS_PROD) {
