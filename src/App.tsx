@@ -204,7 +204,7 @@ export default function App() {
           } catch {
             if (res.status === 404) {
               throw new Error(
-                `현재 접속한 주소(${window.location.hostname})에서는 백엔드 API 서버(/api/generate-content)가 실행되고 있지 않습니다 (404). 개발 미리보기(ais-dev) 환경에서 실행하거나, 풀스택 서버(node server.ts)가 포함된 환경인지 확인해 주세요.`
+                `현재 접속한 주소(${window.location.hostname})에서 API 엔드포인트(/api/generate-content)를 찾을 수 없습니다 (404). 배포 환경에 /api 서버리스 함수가 포함되었는지 확인하고 재배포해 주세요.`
               );
             }
             throw new Error(
